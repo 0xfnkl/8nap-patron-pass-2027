@@ -132,6 +132,18 @@
     }
     function ring(z){return corners.map(([u,v])=>project(u,v,z))}
     const near=ring(13.5),far=ring(-13.5),face=polygon(near)
+    // Near profile the far-side relief can peek beyond the outline.
+    // Paint it first, so opaque stone always hides the parts behind it.
+    if(facing<.004 || !front && facing<.10){
+      const old=sign
+      sign=1
+      for(let i=0;i<4;i++){
+        const id=S>0?3-i:i,depth=[11,5,5,3][id]
+        for(let j=0;j<=depth;j++)
+          stroke(path(id,13.5+j),id===2?'#bf8d57':'#818287',1.9)
+      }
+      sign=old
+    }
     // Draw all visible wall panels in one fill to avoid seams at the corners.
     const walls=new Path2D()
     fill(polygon(far),'#252528')
@@ -141,35 +153,24 @@
       if(dx*(far[j][1]-v)-dy*(far[j][0]-u)>=0)continue
       walls.addPath(polygon([near[j],near[k],far[k],far[j]]))
     }
-    const edgeX=tilt>0?42:1558
-    // Reflect along the local normal of the side, even when the card rolls.
-    const [ex,ey]=project(edgeX,500,0),[ax,ay]=project(edgeX,501,0),[bx,by]=project(edgeX,500,13.5*sign)
-    const vx=ay-ey,vy=ex-ax,len=((bx-ex)*vx+(by-ey)*vy)/(vx*vx+vy*vy)
-    ctx.fillStyle=gradient(ctx.createLinearGradient(ex-len*vx,ey-len*vy,ex+len*vx,ey+len*vy),
-      [0,'606061',.06,'343437',.13,'202023',.46,'303034',.83,'1e1e20',.94,'464649',1,'69696a'])
-    ctx.fill(walls)
-    // A soft reflection follows the uninterrupted graphite edge.
-    if(abs(S)>.22){
-      ctx.save();ctx.clip(walls)
-      fill(walls,gradient(ctx.createLinearGradient(...project(edgeX,52,0),...project(edgeX,938,0)),[0,'0004',.21,'ffffff22',.5,'fff0',1,'0004']))
-      ctx.restore()
-    }
-    // At the tangent the raised metal is still visible in silhouette.
-    if(facing<.026){
-      const old=sign
-      sign=1
-      const fade=min(1,(.026-facing)*90)
-      if(!front)ctx.globalAlpha=fade
-      for(let id=0;id<4;id++){
-        const depth=[11,5,5,3][id]
-        for(let j=0;j<=depth;j++){
-          const c=id===2?'#bf8d57':j===depth?'#e8e8e9':'#818287'
-          stroke(path(id,13.5+j),c,1.9)
-        }
+    function spine(){
+      const edgeX=tilt>0?42:1558
+      // Reflect along the local normal of the side, even when the card rolls.
+      const [ex,ey]=project(edgeX,500,0),[ax,ay]=project(edgeX,501,0),[bx,by]=project(edgeX,500,13.5*sign)
+      const vx=ay-ey,vy=ex-ax,len=((bx-ex)*vx+(by-ey)*vy)/(vx*vx+vy*vy)
+      ctx.fillStyle=gradient(ctx.createLinearGradient(ex-len*vx,ey-len*vy,ex+len*vx,ey+len*vy),
+        [0,'606061',.06,'343437',.13,'202023',.46,'303034',.83,'1e1e20',.94,'464649',1,'69696a'])
+      ctx.fill(walls)
+      // A soft reflection follows the uninterrupted graphite edge.
+      if(abs(S)>.22){
+        ctx.save();ctx.clip(walls)
+        fill(walls,gradient(ctx.createLinearGradient(...project(edgeX,52,0),...project(edgeX,938,0)),[0,'0004',.21,'ffffff22',.5,'fff0',1,'0004']))
+        ctx.restore()
       }
-      ctx.globalAlpha=1;sign=old
     }
-    if(facing<.004)return
+    // The near wall occludes even the raised metal at grazing angles.
+    if(facing<.004)return spine()
+    if(facing>=.12)spine()
     const linear=(a,b,stops)=>gradient(ctx.createLinearGradient(...a,...b),stops)
     fill(face,linear(near[39],near[13],[0,'1c1c1e',.32,'121213',.65,'0e0e0f',1,'161617']))
     function texture(p,pattern,w,h,alpha){
@@ -210,7 +211,8 @@
     const letters=[0,'c5c5ca',.1,'fcfbf8',.18,'b1b2b5',.32,'e8e8e7',.43,'fff',.54,'cdcdd0',.62,'a9aaad',.72,'fffefb',.86,'cdced0',1,'efefed']
     const gold=[0,'dcb177',.09,'ffefcb',.17,'bf925d',.25,'f2ce95',.33,'fff2c9',.41,'dfb171',.5,'9a6c3f',.58,'dfaf70',.66,'fff4d9',.73,'f2cf91',.84,'b5824a',.93,'f7d599',1,'fff1ca']
     const shift=tilt*(1.34-.93*tilt*tilt)
-    for(let id=front?0:4;id<(front?4:5);id++){
+    for(let i=front?0:4;i<(front?4:5);i++){
+      const id=front&&tilt>.99?3-i:i
       const [u,v,w,h,depth]=[[458,500,726,-444,11],[1152,410,435,295,5],[1155,539,306,310,5],[1154,617,149,65,3],[800,500,580,380,3]][id]
       const z=13.5+depth,p=path(id,z),base=path(id,13.5),isGold=id===2
       const distance=depth*abs(S)
@@ -247,6 +249,7 @@
         ctx.restore()
       }
     }
+    if(facing<.12)spine()
   }
   let start,grab,phase=0,released
   function setup(){
