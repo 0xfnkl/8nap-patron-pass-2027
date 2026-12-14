@@ -1,11 +1,11 @@
 // 8NAP Patron Pass 2027 • 256ART • vanilla Canvas 2D
-// All holders share the approved artwork. The base material has a fixed grain.
+// Canvas v4. Fixed geometry and texture for every holder.
 (() => {
   const {sin,cos,abs,PI,min,max}=Math, rad=PI/180
   const surface=()=>document.createElement('canvas')
   const canvas=surface(), ctx=canvas.getContext('2d')
   document.body.appendChild(canvas)
-  canvas.style.cssText='display:block;position:absolute;inset:0;margin:auto;height:auto'
+  canvas.style.cssText='display:block;position:absolute;inset:0;margin:auto;height:auto;touch-action:pan-y;cursor:grab'
   document.body.style.background='#f5f3ed'
 
   // A byte under 4 changes the operation. Coordinates use quarter-unit
@@ -45,6 +45,14 @@
       pixels.data.fill(seed>>>24,i,i+3)
       pixels.data[i+3]=255
     }
+    // Occasional paired light and shadow pits break up the basalt grain.
+    if(width>100)for(let i=0;i<270;i++){
+      seed=(1664525*seed+1013904223)>>>0
+      let j=(seed%(width*(height-1)))*4
+      pixels.data.fill(0,j,j+3)
+      j+=4*width
+      pixels.data.fill(255,j,j+3)
+    }
     p.putImageData(pixels,0,0)
     return ctx.createPattern(c,'repeat')
   }
@@ -83,16 +91,25 @@
   function frame(t){
     const a=PI*t/5,y=rad*yaw(t),x=rad*(1.3+1.6*sin(a+.2)),r=rad*(-1.4*cos(a)+.75*sin(a))
     const C=cos(y),S=sin(y),cs=cos(x),sn=sin(x),cr=cos(r),sr=sin(r)
-    const front=C>=0,sign=front?1:-1,lift=sin(2*a-.35),scale=canvas.width/1820
+    const front=C>=0
+    let sign=front?1:-1
+    const lift=sin(2*a-.35),scale=canvas.width/1820
     ctx.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2)
     ctx.lineJoin='round'
     const area=new Path2D()
     area.rect(-920,-700,1840,1400)
-    fill(area,gradient(ctx.createRadialGradient(-310,-436,0,-310,-436,1730),[0,'fcfcfa',.45,'f5f3ed',.82,'eae7e0',1,'e3dfd7']))
-    ctx.save()
-    ctx.translate(20+39*S,487-4*lift);ctx.scale(.42+.58*abs(C),.145)
-    ctx.fillStyle=gradient(ctx.createRadialGradient(0,0,0,0,0,576),[0,'00000020',.48,'0000000d',1,'00000000'])
-    ctx.fillRect(-600,-600,1200,1200);ctx.restore()
+    // Two scales of shadow keep the near edge grounded as it swings forward.
+    fill(area,gradient(ctx.createRadialGradient(-412,-352,10,-412,-352,1640),[0,'fffefa',.53,'f7f6f2',1,'e7e4de']))
+    const facing=abs(C),tilt=sign*S
+    function pool(offset,size,spread,alpha){
+      ctx.save()
+      ctx.translate(offset,502-5*lift);ctx.scale(size,spread)
+      ctx.fillStyle=gradient(ctx.createRadialGradient(0,0,0,0,0,645),[0,'231e19',.36,'30291f8c',.7,'39302321',1,'39302300'])
+      ctx.globalAlpha=alpha
+      ctx.fillRect(-660,-660,1320,1320);ctx.restore()
+    }
+    pool(48+26*tilt*facing,.47+.72*facing,.185+.02*lift,.106)
+    pool(18-350*tilt*facing,.18+.61*facing,.077+.012*lift,.1-.026*lift)
 
     // Project every curve and the solid perimeter through the same camera.
     function project(u,v,z=13.5){
@@ -124,27 +141,55 @@
       if(dx*(far[j][1]-v)-dy*(far[j][0]-u)>=0)continue
       walls.addPath(polygon([near[j],near[k],far[k],far[j]]))
     }
-    const edgeX=S*sign>0?42:1558
-    ctx.fillStyle=gradient(ctx.createLinearGradient(...project(edgeX,500,-13.5),...project(edgeX,500,13.5)),
-      [0,'414144',.1,'28282b',.78,'1e1e21',1,'343437'])
+    const edgeX=tilt>0?42:1558
+    // Reflect along the local normal of the side, even when the card rolls.
+    const [ex,ey]=project(edgeX,500,0),[ax,ay]=project(edgeX,501,0),[bx,by]=project(edgeX,500,13.5*sign)
+    const vx=ay-ey,vy=ex-ax,len=((bx-ex)*vx+(by-ey)*vy)/(vx*vx+vy*vy)
+    ctx.fillStyle=gradient(ctx.createLinearGradient(ex-len*vx,ey-len*vy,ex+len*vx,ey+len*vy),
+      [0,'606061',.06,'343437',.13,'202023',.46,'303034',.83,'1e1e20',.94,'464649',1,'69696a'])
     ctx.fill(walls)
-    stroke(face,'#424245',.8)
-    fill(face,'#131314')
-    if(abs(C)<.004)return
+    // A soft reflection follows the uninterrupted graphite edge.
+    if(abs(S)>.22){
+      ctx.save();ctx.clip(walls)
+      fill(walls,gradient(ctx.createLinearGradient(...project(edgeX,52,0),...project(edgeX,938,0)),[0,'0004',.21,'ffffff22',.5,'fff0',1,'0004']))
+      ctx.restore()
+    }
+    // At the tangent the raised metal is still visible in silhouette.
+    if(facing<.026){
+      const old=sign
+      sign=1
+      const fade=min(1,(.026-facing)*90)
+      if(!front)ctx.globalAlpha=fade
+      for(let id=0;id<4;id++){
+        const depth=[11,5,5,3][id]
+        for(let j=0;j<=depth;j++){
+          const c=id===2?'#bf8d57':j===depth?'#e8e8e9':'#818287'
+          stroke(path(id,13.5+j),c,1.9)
+        }
+      }
+      ctx.globalAlpha=1;sign=old
+    }
+    if(facing<.004)return
+    const linear=(a,b,stops)=>gradient(ctx.createLinearGradient(...a,...b),stops)
+    fill(face,linear(near[39],near[13],[0,'1c1c1e',.32,'121213',.65,'0e0e0f',1,'161617']))
     function texture(p,pattern,w,h,alpha){
       const [u,v]=project(800,500),[l,m]=project(801,500),[b,d]=project(800,501)
       pattern.setTransform(new DOMMatrix([(l-u)*w,(m-v-.04)*w,(b-u)*h,(d-v)*h,u,v]))
       fill(p,pattern,alpha)
     }
-    texture(face,stone,3.9,3,.025)
-    texture(face,stone,1.5,1.2,.013)
+    texture(face,stone,7.9,5.6,.023)
+    texture(face,stone,2.3,1.7,.026)
+    const seam=path(5),foreshorten=Math.sqrt(facing)
     ctx.save();ctx.clip(face)
-    const seam=path(5),foreshorten=Math.sqrt(abs(C))
-    stroke(seam,'#07070856',7*foreshorten)
-    stroke(seam,'#0c0c0ec0',3.6*foreshorten)
-    ctx.translate(sign*S*0.2+.8*abs(C),2.25)
-    stroke(seam,'#39393a68',4*foreshorten)
-    stroke(seam,'#4242436e',1.55*foreshorten)
+    stroke(seam,'#05050974',8*foreshorten)
+    stroke(seam,'#070708ce',3.5*foreshorten)
+    ctx.translate((.8-2*tilt)*facing,2.2)
+    stroke(seam,'#41414476',3.45*foreshorten)
+    stroke(seam,'#5b5b5c5e',1.35*foreshorten)
+    ctx.restore()
+    // A continuous, restrained chamfer. Neither edge floats off the face.
+    ctx.save();ctx.clip(face)
+    stroke(face,linear(project(310,60),project(1330,900),[0,'ffffff47',.23,'95959a50',.54,'22222677',.85,'dddddf30',1,'0009']),4)
     ctx.restore()
 
     // Orthogonal light bands in face space, corrected for foreshortening.
@@ -153,48 +198,57 @@
       const X=ny-cy,Y=cx-nx,k=(X*(tx-cx)+Y*(ty-cy))/(X*X+Y*Y)/2
       return gradient(ctx.createLinearGradient(cx-k*X,cy-k*Y,cx+k*X,cy+k*Y),stops)
     }
-    const pos=front?-1216+6510*abs(S):805-2880*S
-    const shine=ramp(pos,500,910,360,[0,'fff0',.28,'ffffff38',.5,'fff',.71,'ffffff40',1,'fff0'])
-    const strength=abs(C)*(front&&t>5?.74:1)
-    fill(face,shine,(front?.115:.09)*strength)
-    const silver=[0,'a8a8a9',.18,'b1b1b2',.28,'c6c6c7',.36,'dfdfe0',.44,'fdfdfd',.49,'fff',.54,'fff',.57,'f8f8f9',.64,'d6d6d7',.7,'c1c1c2',.84,'acacad']
-    const letters=[0,'bbbabc',.1,'ddd',.15,'bbb',.31,'fff',.46,'fff',.56,'c7c7c9',.67,'ededed',.75,'b9b9bb',.88,'d2d2d3',1,'aaa']
-    const gold=[0,'946639',.085,'ffdfad',.175,'ac7a49',.23,'f4d6ac',.33,'ae8054',.37,'f7ddb2',.43,'9a6c3f',.53,'efc991',.62,'ffedc5',.75,'c39766',.84,'fff1c6',.92,'b08256',1,'ecce9e']
+    // Rotating material-space reflections. Each finish has its own roughness.
+    const travel=front?min(2550,-1216+6510*abs(S)):max(-850,min(2450,805-2880*S))
+    const strength=facing*(front&&t>5?.78:1)*max(0,min(1,((front?.54:.65)-abs(S))*9))
+    const wash=ramp(travel,500,1020,370,[0,'fff0',.29,'ffffff39',.5,'fff',.74,'ffffff27',1,'fff0'])
+    fill(face,wash,(front?.077:.096)*strength)
+    ctx.save();ctx.clip(face)
+    ctx.globalAlpha=strength;stroke(seam,ramp(travel,500,730,270,[0,'fff0',.5,'fff0cf39',1,'fff0']),1.7*foreshorten)
+    ctx.restore()
+    const silver=[0,'98999f',.11,'bfc0c3',.19,'999ba0',.27,'bdbec0',.36,'eaeae8',.44,'fffefa',.48,'fff',.54,'f8f8f8',.61,'e3e4e5',.73,'adafb3',.806,'999ba0',.91,'d7d7d6',1,'eee']
+    const letters=[0,'c5c5ca',.1,'fcfbf8',.18,'b1b2b5',.32,'e8e8e7',.43,'fff',.54,'cdcdd0',.62,'a9aaad',.72,'fffefb',.86,'cdced0',1,'efefed']
+    const gold=[0,'dcb177',.09,'ffefcb',.17,'bf925d',.25,'f2ce95',.33,'fff2c9',.41,'dfb171',.5,'9a6c3f',.58,'dfaf70',.66,'fff4d9',.73,'f2cf91',.84,'b5824a',.93,'f7d599',1,'fff1ca']
+    const shift=tilt*(1.34-.93*tilt*tilt)
     for(let id=front?0:4;id<(front?4:5);id++){
       const [u,v,w,h,depth]=[[458,500,726,-444,11],[1152,410,435,295,5],[1155,539,306,310,5],[1154,617,149,65,3],[800,500,580,380,3]][id]
       const z=13.5+depth,p=path(id,z),base=path(id,13.5),isGold=id===2
       const distance=depth*abs(S)
       ctx.save()
-      ctx.translate(id?1.2:2.5,id?2.2:4)
-      ctx.shadowColor='#000b';ctx.shadowBlur=scale*(id?2.5:7)
+      ctx.translate((.22-.3*tilt)*depth*facing,.56*depth)
+      ctx.shadowColor='#000e';ctx.shadowBlur=scale*(id?3:8)
       fill(base,'#0c0c0ec9')
       ctx.restore()
-      const side=isGold?'#896136':ramp(u,v,34,id?85:700,[0,'aaa',.26,'616266',.52,'bfc0c0',.7,'78797a',1,'49494c'])
+      const side=ramp(u,v+110*tilt*(id?.14:1),42,id?112:868,isGold?[0,'593513',.43,'c39250',.61,'7a502d',1,'e8c083']:[0,'68696c',.17,'b3b5b9',.36,'5c5d61',.51,'b4b4b4',.79,'535458',1,'949599'])
       const steps=max(1,Math.ceil(distance*min(scale,1.6)))
       for(let j=0;j<steps;j++){
         const edge=j?path(id,13.5+depth*j/steps):base
         fill(edge,side)
         if(abs(C)<.16)stroke(edge,side,1.2/scale)
       }
-      fill(p,ramp(u,v,w,h,id?(isGold?gold:letters):silver,z))
-      if(!id)texture(p,grain,26,1.75,.038)
-      // A clipped inner bevel along both contours, including the narrow waist.
+      const dx=id?shift*182:shift*294
+      fill(p,ramp(u+dx,v,w*(1+.12*tilt),h+(id?24:82)*tilt,id?(isGold?gold:letters):silver,z))
+      texture(p,grain,20,1.55,id?.028:.058)
+      const goldFlash=isGold&&ramp(travel,500,540,190,[0,'ffdb8400',.34,'ffdb8455',.5,'fff6d7',.62,'ffe4ae70',1,'ffdb8400'])
+      fill(p,isGold?goldFlash:wash,strength*(isGold?.69:id?.41:.33))
+      // Two opposing light directions model the polished bevel and inner lip.
       if(id){
-        stroke(p,ramp(u,v,0,id===3?35:70,[0,isGold?'fff0c5':'fff',1,isGold?'744825':'57575a'],z),(id===3?.62:1.15)*foreshorten)
+        stroke(p,ramp(u,v,11,id===3?37:75,[0,isGold?'fff0c5':'fff',.44,isGold?'f7dbab':'ededec',1,isGold?'613812':'454549'],z),(id===3?.75:1.6)*foreshorten)
       }else{
         ctx.save();ctx.clip(p,'evenodd')
-        const inverse=new Path2D();inverse.rect(-920,-590,1340,1180);inverse.addPath(p)
+        const inverse=new Path2D(area);inverse.addPath(p)
+        const rim=ramp(u+dx,v,380,660,[0,'fff',.23,'ffffff92',.42,'fff',.56,'f1eedaa1',.7,'fff',1,'fff7'])
         for(let j=1;j<=4;j++){
-          const k=j*foreshorten*1.28
-          ctx.save();ctx.translate(-k,-1.3*k);fill(inverse,'#111115',.165)
-          ctx.translate(k*1.84,k*2.38);fill(inverse,'#fff',.41);ctx.restore()
+          const k=j*1.66,ox=k*(.68-1.4*tilt)*foreshorten
+          ctx.save();ctx.translate(-ox,-k);fill(inverse,'#101217',.2)
+          ctx.translate(ox*2,k*2);fill(inverse,rim,.58);ctx.restore()
         }
+        stroke(p,rim,1.55*foreshorten)
         ctx.restore()
       }
-      fill(p,shine,strength*(isGold?.7:.49))
     }
   }
-  let start
+  let start,grab,phase=0,released
   function setup(){
     const width=max(4,Math.floor(min(innerWidth,innerHeight*4/3)*devicePixelRatio/4)*4)
     canvas.style.width=width/devicePixelRatio+"px"
@@ -204,11 +258,40 @@
     const preview=canvas.cloneNode()
     preview.getContext('2d').drawImage(canvas,0,0)
     window.rendered=preview
+    if(phase)frame(phase)
   }
   function draw(ms){
     if(start===undefined)start=ms
-    frame((ms-start)%10000/1000)
+    if(grab===undefined){
+      const d=released===undefined?0:max(0,(ms-released)/1000)
+      phase=(max(0,ms-start)/1000-(released===undefined?0:.32*(1-Math.exp(-d/.32))))%10
+      frame(phase)
+    }
     requestAnimationFrame(draw)
+  }
+  // Direct rotation. Invert the smooth yaw function to rejoin the same orbit.
+  canvas.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return
+    canvas.setPointerCapture(e.pointerId)
+    grab=[e.clientX,yaw(phase)]
+    canvas.style.cursor='grabbing'
+  }
+  canvas.onpointermove=e=>{
+    if(!grab||!e.isPrimary)return
+    const angle=(grab[1]+(e.clientX-grab[0])*240/canvas.clientWidth%360+360)%360
+    let l=0,h=10
+    for(let i=0;i<22;i++){
+      phase=(l+h)/2
+      if(yaw(phase)<angle)l=phase
+      else h=phase
+    }
+    frame(phase)
+  }
+  canvas.onlostpointercapture=()=>{
+    grab=undefined
+    canvas.style.cursor='grab'
+    released=performance.now()
+    start=released-phase*1000
   }
   setup()
   addEventListener('resize',setup)

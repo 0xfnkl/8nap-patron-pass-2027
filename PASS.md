@@ -1,6 +1,10 @@
-# 8NAP Patron Pass 2027
+# 8NAP Patron Pass 2027 · Canvas v4
 
 This is a local review build for [256ART](https://docs.256.art/artist-documentation/generative-art-template/). The starting point was [Martibis/256ART-generative-art-template at 0ccea3f](https://github.com/Martibis/256ART-generative-art-template/tree/0ccea3f4a7c8411bec887ef819a9a7c1a37aefdd). The viewer selects vanilla JavaScript. The template emulator and ethers dependency are unchanged.
+
+## Changes for review
+
+Brushed silver, champagne gold and volcanic stone respond individually to the turn. Drag horizontally to turn the pass, hold to inspect it, then release to ease back into the loop. No input is needed for autoplay or thumbnail generation.
 
 ## Files for the Artist Portal
 
@@ -8,7 +12,7 @@ Use just these two files after review. Select no artwork libraries.
 
 | File | Bytes | Purpose |
 | --- | ---: | --- |
-| `upload/artwork.js` | 11,818 | Minified Canvas 2D animation with all drawing data |
+| `upload/artwork.js` | 13,946 | Minified Canvas 2D animation with all drawing data |
 | `upload/traits.json` | 75 | Fixed Year trait with value 2027 and weight 10000 |
 
 All holders see the same 10-second 4:3 loop. Token ID, owner and hash do not alter it. Year is the only proposed metadata trait. The year drawn on the pass is an outline, so changing the trait alone will leave the artwork unchanged. This package contains no contract, supply limit, claim logic or deployment configuration.
