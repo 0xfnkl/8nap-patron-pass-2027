@@ -12,7 +12,7 @@ Use just these two files after review. Select no artwork libraries.
 
 | File | Bytes | Purpose |
 | --- | ---: | --- |
-| `upload/artwork.js` | 13,898 | Minified Canvas 2D animation with all drawing data |
+| `upload/artwork.js` | 14,248 | Minified Canvas 2D animation with all drawing data |
 | `upload/traits.json` | 75 | Fixed Year trait with value 2027 and weight 10000 |
 
 All holders see the same 10-second 4:3 loop. Token ID, owner and hash do not alter it. Year is the only proposed metadata trait. The year drawn on the pass is an outline, so changing the trait alone will leave the artwork unchanged. This package contains no contract, supply limit, claim logic or deployment configuration.
@@ -34,6 +34,6 @@ npx --yes terser@5.51.2 scripts/artwork.js --compress passes=2 --mangle --output
 node -e "require('fs').writeFileSync('upload/traits.json',JSON.stringify(require('./scripts/traits.json')))"
 ```
 
-Local checks covered source and minified rendering, the 0 and 10 second endpoints, a high-density phone viewport, landscape resizing, and 13 captures in the template batch generator at three sizes. Both edge-on transitions were checked for lettering showing through the spine. To inspect them, drag the card slowly through each side view. The raised metal should remain visible only beyond the graphite edge. The 256ART Artist Portal pre-release test is pending. Check the preview and the live loop there before any deployment.
+Local checks covered source and minified rendering, the 0 and 10 second endpoints, a high-density phone viewport, landscape resizing, and 13 captures in the template batch generator at three sizes. The renderer fills the projected silhouette before drawing the face and spine. Local checks with the background removed covered interior opacity through the full loop and both edge-on transitions. To inspect them, drag the card slowly through each side view. The raised metal should remain visible only beyond the graphite edge. The 256ART Artist Portal pre-release test is pending. Check the preview and the live loop there before any deployment.
 
 The included template license applies to the upstream template. The artwork and 8NAP brand assets are supplied for project review. The bundled ethers dependency has its own license in `dependencies/`.

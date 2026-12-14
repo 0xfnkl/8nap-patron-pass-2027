@@ -88,6 +88,27 @@
     p.closePath()
     return p
   }
+  // The projected body is convex. Fill one opaque silhouette underneath
+  // the face and edge so antialiasing their shared seam can't expose the background.
+  function body(points){
+    points.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+    function half(){
+      const chain=[]
+      for(const p of points){
+        while(chain.length>1){
+          const i=chain.length,a=chain[i-2],b=chain[i-1]
+          if((b[0]-a[0])*(p[1]-a[1])>(b[1]-a[1])*(p[0]-a[0]))break
+          chain.pop()
+        }
+        chain.push(p)
+      }
+      chain.pop()
+      return chain
+    }
+    const lower=half()
+    points.reverse()
+    return polygon(lower.concat(half()))
+  }
   function frame(t){
     const a=PI*t/5,y=rad*yaw(t),x=rad*(1.3+1.6*sin(a+.2)),r=rad*(-1.4*cos(a)+.75*sin(a))
     const C=cos(y),S=sin(y),cs=cos(x),sn=sin(x),cr=cos(r),sr=sin(r)
@@ -139,14 +160,14 @@
       sign=1
       for(let i=0;i<4;i++){
         const id=S>0?3-i:i,depth=[11,5,5,3][id]
-        for(let j=0;j<=depth;j++)
-          stroke(path(id,13.5+j),id===2?'#bf8d57':'#818287',1.9)
+        for(let j=0;j<depth;j++)
+          stroke(path(id,14+j),id===2?'#bf8d57':'#818287',1.35+1.95/scale)
       }
       sign=old
     }
     // Draw all visible wall panels in one fill to avoid seams at the corners.
     const walls=new Path2D()
-    fill(polygon(far),'#252528')
+    fill(body(near.concat(far)),'#202023')
     for(let j=0;j<near.length;j++){
       const k=(j+1)%near.length
       const [u,v]=near[j],dx=near[k][0]-u,dy=near[k][1]-v
@@ -224,10 +245,12 @@
       const side=ramp(u,v+110*tilt*(id?.14:1),42,id?112:868,isGold?[0,'593513',.43,'c39250',.61,'7a502d',1,'e8c083']:[0,'68696c',.17,'b3b5b9',.36,'5c5d61',.51,'b4b4b4',.79,'535458',1,'949599'])
       const steps=max(1,Math.ceil(distance*min(scale,1.6)))
       for(let j=0;j<steps;j++){
-        const edge=j?path(id,13.5+depth*j/steps):base
+        const edge=facing<.16?path(id,13.5+depth*(j+.5)/steps):j?path(id,13.5+depth*j/steps):base
         fill(edge,side)
-        if(abs(C)<.16)stroke(edge,side,1.2/scale)
+        if(facing<.16)stroke(edge,side,1.32*distance/steps+1.95/scale)
       }
+      // At a grazing angle only the metal's side catches the light.
+      if(facing<.012)continue
       const dx=id?shift*182:shift*294
       fill(p,ramp(u+dx,v,w*(1+.12*tilt),h+(id?24:82)*tilt,id?(isGold?gold:letters):silver,z))
       texture(p,grain,20,1.55,id?.028:.058)
